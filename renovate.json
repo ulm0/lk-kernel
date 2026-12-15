@@ -20,6 +20,20 @@
     },
     {
       "customType": "regex",
+      "description": "linuxkit master commit (build.sh): its kernel packaging and, through the Makefile, the linuxkit binary",
+      "managerFilePatterns": [
+        "/^build\\.sh$/"
+      ],
+      "matchStrings": [
+        "\\nLINUXKIT_REF=(?<currentDigest>[a-f0-9]{40})\\n"
+      ],
+      "depNameTemplate": "linuxkit",
+      "packageNameTemplate": "https://github.com/linuxkit/linuxkit",
+      "currentValueTemplate": "master",
+      "datasourceTemplate": "git-refs"
+    },
+    {
+      "customType": "regex",
       "description": "Go image that builds linuxkit (Makefile)",
       "managerFilePatterns": [
         "/^Makefile$/"

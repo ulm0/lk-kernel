@@ -13,7 +13,9 @@ set -eu
 DIR=$(cd "$(dirname "$0")" && pwd)
 F=$DIR/config
 KERNEL_VERSION=${1:-$(cat "$DIR/VERSION")}
-LINUXKIT_REF=${LINUXKIT_REF:-f3906d1f6650f79d74adf3cba42b04ca9e21ea7d} # linuxkit/linuxkit master, 2026-10-15
+# linuxkit/linuxkit master: its kernel packaging here and, through the Makefile, the linuxkit binary. Renovate bumps
+# it; being in build.sh, it is part of the image hash (CI).
+LINUXKIT_REF=544500516d62d21f98e74654c78cdb12524783fb
 LINUXKIT=$(cd "$(dirname "${LINUXKIT:-bin/linuxkit}")" && pwd)/$(basename "${LINUXKIT:-bin/linuxkit}")
 SERIES=$(echo "$KERNEL_VERSION" | cut -d. -f1-2).x
 SRC=$DIR/.build/linuxkit
@@ -45,8 +47,12 @@ rm -f "$K/$SERIES/build-args.bak"
 #    isn't), in LinuxKit's own builder image: the config records the compiler and pahole versions
 BUILD_IMAGE=$(sed -n 's/^BUILD_IMAGE=//p' "$K/$SERIES/build-args")
 # BTF (CONFIG_DEBUG_INFO_BTF, e.g. Cilium's) needs pahole, and python3 for resolve_btfids' libbpf headers; neither
-# is in the builder's package mirror: take them from Alpine. Unused by a config without BTF.
-PAHOLE='v=v$(cut -d. -f1,2 /etc/alpine-release) && apk add -q --repository https://dl-cdn.alpinelinux.org/alpine/$v/main --repository https://dl-cdn.alpinelinux.org/alpine/$v/community pahole python3'
+# is in the builder's package mirror: take them from Alpine (the builder's release, 3.21 for BUILD_IMAGE
+# linuxkit/alpine:35b33c6b). pahole writes the BTF, so its version is pinned (and so part of the image hash): when
+# Alpine replaces it, or LinuxKit moves the builder to another release, the apk add fails instead of building a
+# different kernel under the same hash; set the version that release has. python3 only runs build scripts.
+PAHOLE_VERSION=1.27-r0
+PAHOLE='v=v$(cut -d. -f1,2 /etc/alpine-release) && apk add -q --repository https://dl-cdn.alpinelinux.org/alpine/$v/main --repository https://dl-cdn.alpinelinux.org/alpine/$v/community pahole='$PAHOLE_VERSION' python3'
 grep -q pahole "$K/common/Dockerfile" ||
 	awk -v run="RUN $PAHOLE" '{print} /^    zlib-dev$/ && !done {print run; done=1}' "$K/common/Dockerfile" >"$K/common/Dockerfile.new" &&
 	mv "$K/common/Dockerfile.new" "$K/common/Dockerfile"
