@@ -13,6 +13,9 @@ ghcr.io/ulm0/lk-kernel:<version>-<hash>           one build: <hash> covers build
 ghcr.io/ulm0/lk-kernel:<version>-<hash>-<arch>
 ```
 
+Every published image was built by CI on main; pull requests build to check, but push nothing. `<hash>` also covers
+what `build.sh` pins: the LinuxKit commit (master, bumped by Renovate) and the pahole version that writes the BTF.
+
 A LinuxKit kernel image (`kernel`, `kernel.tar`, and `kernel-dev.tar` with the headers for out-of-tree modules, such as
 natkit's Jool). Pin it by digest in a LinuxKit YAML, so a rebuild here only reaches a project through a PR there
 (Renovate's docker datasource updates the digest):
