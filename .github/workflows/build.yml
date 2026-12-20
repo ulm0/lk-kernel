@@ -1,9 +1,10 @@
-# One LinuxKit kernel for natkit, yagan and limakit (config/), version in VERSION, for arm64 and amd64.
-#   kernel    one job per architecture: lk-kernel:<version>-<hash>-<arch>, rebuilt only when build.sh or config/
-#             change (the hash: it covers the LinuxKit commit and the pahole version too). Only main pushes, so every
-#             published image was built from main; a PR builds to check (its configs are artifacts) and skips the
-#             build when main already published its hash
-#   manifest  main: the multi-arch lk-kernel:<version>-<hash> and lk-kernel:<version>
+# One LinuxKit kernel for natkit, yagan and limakit (config/), for arm64 and amd64, in two channels: lts (VERSION.lts,
+# the longterm series) and stable (VERSION.stable, kernel.org's latest stable).
+#   kernel    one job per channel and architecture: lk-kernel:<version>-<hash>-<arch>, rebuilt only when its version,
+#             build.sh or config/ change (the hash: it covers the LinuxKit commit and the pahole version too). Only
+#             main pushes, so every published image was built from main; a PR builds to check (its configs are
+#             artifacts) and skips the build when main already published its hash
+#   manifest  main, per channel: the multi-arch lk-kernel:<version>-<hash> and lk-kernel:<version>
 # Consumers pin lk-kernel:<version>@sha256:<digest>, so a new build reaches them only through their own (Renovate) PR.
 name: build
 
@@ -36,6 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        channel: [lts, stable]
+        arch: [arm64, amd64]
         include:
           - { arch: arm64, runner: ubuntu-26.04-arm }
           - { arch: amd64, runner: ubuntu-26.04 }
@@ -58,14 +61,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: key
         run: |
-          version=$(cat VERSION)
+          version=$(cat VERSION.${{ matrix.channel }})
           hash=$(cat build.sh config/*.config | sha256sum | cut -c1-12)
           { echo "version=$version"; echo "image=$IMAGE:$version-$hash-${{ matrix.arch }}"; } >>"$GITHUB_OUTPUT"
       - id: cached
         run: docker manifest inspect "${{ steps.key.outputs.image }}" >/dev/null 2>&1 && echo hit=true >>"$GITHUB_OUTPUT" || true
       - if: steps.cached.outputs.hit != 'true'
         run: |
-          make kernel
+          make kernel CHANNEL=${{ matrix.channel }}
           # only main publishes: a PR's kernel is never taken for a release
           [ "$GITHUB_REF" = refs/heads/main ] || exit 0
           echo "FROM $IMAGE:${{ steps.key.outputs.version }}" | docker build -q -t "${{ steps.key.outputs.image }}" \
@@ -76,13 +79,16 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.cached.outputs.hit != 'true'
         with:
-          name: config-${{ matrix.arch }}
+          name: config-${{ matrix.channel }}-${{ matrix.arch }}
           path: config/config-*
           if-no-files-found: ignore
 
   manifest:
     needs: kernel
     if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        channel: [lts, stable]
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
     permissions:
@@ -96,7 +102,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
-          version=$(cat VERSION)
+          version=$(cat VERSION.${{ matrix.channel }})
           hash=$(cat build.sh config/*.config | sha256sum | cut -c1-12)
           docker buildx imagetools create -t "$IMAGE:$version" -t "$IMAGE:$version-$hash" \
             "$IMAGE:$version-$hash-arm64" "$IMAGE:$version-$hash-amd64"
