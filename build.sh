@@ -3,7 +3,7 @@
 # config/lk.config + config/lk-<uname -m>.config: a complete option list over allnoconfig; LinuxKit's own config is
 # not used. The resolved config is left in config/config-<uname -m>.
 #
-#   ./build.sh [KERNEL_VERSION]        the version defaults to the VERSION file
+#   ./build.sh [KERNEL_VERSION]        the version defaults to the VERSION.lts file
 #
 # A version whose series LinuxKit doesn't package yet borrows the newest series' packaging (Dockerfile,
 # build-args); olddefconfig gives new options their defaults. Review the resolved config after that.
@@ -12,7 +12,7 @@ set -eu
 
 DIR=$(cd "$(dirname "$0")" && pwd)
 F=$DIR/config
-KERNEL_VERSION=${1:-$(cat "$DIR/VERSION")}
+KERNEL_VERSION=${1:-$(cat "$DIR/VERSION.lts")}
 # linuxkit/linuxkit master: its kernel packaging here and, through the Makefile, the linuxkit binary. Renovate bumps
 # it; being in build.sh, it is part of the image hash (CI).
 LINUXKIT_REF=544500516d62d21f98e74654c78cdb12524783fb
@@ -66,12 +66,18 @@ docker run --rm --platform "$PLATFORM" -v "$F:/f" "$BUILD_IMAGE" sh -euc "
 	# plain make (the native ARCH: x86, not x86_64): LinuxKit's build diffs the config's header line too
 	make olddefconfig >/dev/null
 	# a select/depends chain that isn't met silently drops an option: fail instead
-	# (=n also holds when the symbol is absent: its menu is off)
+	# (=n also holds when the symbol is absent: its menu is off). A symbol no Kconfig defines any more (a newer series
+	# folded it into another or made it unconditional, as 7.x did with NFS_V4_1) is only reported: check those
+	find . -name 'Kconfig*' -exec cat {} + >/tmp/kconfig
 	while read -r l; do
 		case \"\$l\" in
 		*=n) ! grep -q \"^\${l%=n}=\" .config ;;
 		*) grep -qx \"\$l\" .config ;;
-		esac || { echo \"not applied: \$l\"; exit 1; }
+		esac && continue
+		s=\${l%%=*}
+		grep -qE \"^[[:space:]]*(menu)?config \${s#CONFIG_}[[:space:]]*\$\" /tmp/kconfig ||
+			{ echo \"not in linux-$KERNEL_VERSION's Kconfig, skipped: \$l\"; continue; }
+		echo \"not applied: \$l\"; exit 1
 	done </tmp/want
 	cp .config /f/config-$UNAME"
 cp "$F/config-$UNAME" "$K/$SERIES/config-$UNAME"

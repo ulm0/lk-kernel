@@ -1,4 +1,5 @@
-# make: ghcr.io/ulm0/lk-kernel:<VERSION>, built for the docker daemon's architecture (build.sh)
+# make: ghcr.io/ulm0/lk-kernel:<version>, built for the docker daemon's architecture (build.sh)
+# CHANNEL picks the version: VERSION.lts (default, the longterm series) or VERSION.stable (kernel.org's latest stable)
 export DOCKER_HOST ?= $(shell docker context inspect --format "{{.Endpoints.docker.Host}}")
 # linuxkit master: no release since v1.8.2 (2025-09). Built from source at build.sh's LINUXKIT_REF, the same commit
 # whose kernel packaging build.sh uses; the ref is in the file name so bumping it rebuilds.
@@ -6,7 +7,8 @@ LINUXKIT_REF := $(shell sed -n 's/^LINUXKIT_REF=\([0-9a-f]*\).*/\1/p' build.sh)
 LK := bin/linuxkit-$(shell echo $(LINUXKIT_REF) | cut -c1-12)
 GOLANG := golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
 IMAGE := ghcr.io/ulm0/lk-kernel
-VERSION := $(shell cat VERSION)
+CHANNEL ?= lts
+VERSION := $(shell cat VERSION.$(CHANNEL))
 
 .PHONY: kernel clean
 kernel: | $(LK)

@@ -6,14 +6,28 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "the kernel version every flavor builds",
+      "description": "the lts channel's kernel version",
       "managerFilePatterns": [
-        "/^VERSION$/"
+        "/^VERSION\\.lts$/"
       ],
       "matchStrings": [
         "^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$"
       ],
-      "depNameTemplate": "linux",
+      "depNameTemplate": "linux-lts",
+      "packageNameTemplate": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
+      "datasourceTemplate": "git-tags",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "the stable channel's kernel version: the newest x.y.z tag, so a new series arrives with its first stable release",
+      "managerFilePatterns": [
+        "/^VERSION\\.stable$/"
+      ],
+      "matchStrings": [
+        "^(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*$"
+      ],
+      "depNameTemplate": "linux-stable",
       "packageNameTemplate": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
       "datasourceTemplate": "git-tags",
       "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
@@ -46,9 +60,9 @@
   ],
   "packageRules": [
     {
-      "description": "the kernel stays on its LTS (longterm) series; a new series is a deliberate change (config review in every project, Jool support)",
+      "description": "the lts channel stays on its longterm series; a new series is a deliberate change (config review in every project, Jool support)",
       "matchDepNames": [
-        "linux"
+        "linux-lts"
       ],
       "allowedVersions": "/^6\\.18\\./"
     }
