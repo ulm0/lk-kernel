@@ -15,7 +15,7 @@ F=$DIR/config
 KERNEL_VERSION=${1:-$(cat "$DIR/VERSION.lts")}
 # linuxkit/linuxkit master: its kernel packaging here and, through the Makefile, the linuxkit binary. Renovate bumps
 # it; being in build.sh, it is part of the image hash (CI).
-LINUXKIT_REF=544500516d62d21f98e74654c78cdb12524783fb
+LINUXKIT_REF=32eaefd98d076c7a4a51f782f9cc0b1b70aaec8c
 LINUXKIT=$(cd "$(dirname "${LINUXKIT:-bin/linuxkit}")" && pwd)/$(basename "${LINUXKIT:-bin/linuxkit}")
 SERIES=$(echo "$KERNEL_VERSION" | cut -d. -f1-2).x
 SRC=$DIR/.build/linuxkit
